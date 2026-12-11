@@ -8,7 +8,7 @@ namespace Cine.Service;
 
 /// <summary>
 /// Enriches the CineStar schedule with details from TMDB: a score, a fuller description,
-/// a couple of short review quotes and links to the movie's IMDb and Letterboxd pages.
+/// the runtime and links to the movie's IMDb and Letterboxd pages.
 /// Lookups are cached per title, and any failure simply leaves a movie unenriched.
 /// </summary>
 public partial class TmdbMovieInfoService(HttpClient httpClient, IMemoryCache cache, string apiKey, ILogger<TmdbMovieInfoService> logger)
@@ -91,20 +91,16 @@ public partial class TmdbMovieInfoService(HttpClient httpClient, IMemoryCache ca
         if (match is null)
             return null;
 
-        var reviewsTask = GetJsonAsync<TmdbReviewList>($"movie/{match.Id}/reviews?language=en-US&page=1", cancellationToken);
-        var externalIdsTask = GetJsonAsync<TmdbExternalIds>($"movie/{match.Id}/external_ids", cancellationToken);
-        var reviews = await reviewsTask;
-        var externalIds = await externalIdsTask;
-
-        var imdbId = externalIds?.ImdbId;
+        var details = await GetJsonAsync<TmdbMovieDetails>($"movie/{match.Id}?language=en-US&append_to_response=external_ids", cancellationToken);
+        var imdbId = details?.ExternalIds?.ImdbId;
 
         return new MovieInfo
         {
             Score = match.VoteAverage > 0 ? match.VoteAverage : null,
             Overview = match.Overview ?? string.Empty,
+            RuntimeMinutes = details?.Runtime is > 0 ? details.Runtime : null,
             ImdbUrl = string.IsNullOrWhiteSpace(imdbId) ? string.Empty : $"https://www.imdb.com/title/{imdbId}/",
-            LetterboxdUrl = string.IsNullOrWhiteSpace(imdbId) ? string.Empty : $"https://letterboxd.com/imdb/{imdbId}/",
-            Reviews = CollectQuotes(reviews?.Results)
+            LetterboxdUrl = string.IsNullOrWhiteSpace(imdbId) ? string.Empty : $"https://letterboxd.com/imdb/{imdbId}/"
         };
     }
 
@@ -126,43 +122,6 @@ public partial class TmdbMovieInfoService(HttpClient httpClient, IMemoryCache ca
         return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, cancellationToken);
     }
 
-    private static List<MovieReview> CollectQuotes(List<TmdbReview>? reviews)
-    {
-        return reviews?
-            .Where(review => !string.IsNullOrWhiteSpace(review.Author)
-                              && !string.IsNullOrWhiteSpace(review.Content)
-                              && review.Content.Length >= 80)
-            .Take(3)
-            .Select(review => new MovieReview
-            {
-                Author = review.Author,
-                Quote = TrimText(review.Content, 220),
-                Content = TrimText(review.Content, 900)
-            })
-            .ToList()
-            ?? [];
-    }
-
-    /// <summary>Shortens review text to roughly <paramref name="limit"/> characters, preferring a sentence end.</summary>
-    private static string TrimText(string content, int limit)
-    {
-        var text = Regex.Replace(content, @"\s+", " ").Trim();
-
-        if (text.Length <= limit)
-            return text;
-
-        var window = text[..(limit + 20)];
-        var sentenceEnd = window.LastIndexOfAny(['.', '!', '?']);
-
-        if (sentenceEnd > limit / 3)
-            return window[..(sentenceEnd + 1)];
-
-        var wordEnd = window.LastIndexOf(' ');
-        var shortened = wordEnd > limit / 3 ? window[..wordEnd] : window;
-
-        return shortened.TrimEnd(',', ';', ':', ' ') + "…";
-    }
-
     /// <summary>Builds a search query, dropping projection suffixes such as "3D" or "(2D)".</summary>
     [GeneratedRegex(@"[\s\-]*\(?[234]d\)?$", RegexOptions.IgnoreCase)]
     private static partial Regex ProjectionSuffixRegex();
@@ -178,7 +137,6 @@ public partial class TmdbMovieInfoService(HttpClient httpClient, IMemoryCache ca
 
     private sealed record TmdbSearch(List<TmdbSearchMovie>? Results);
     private sealed record TmdbSearchMovie(int Id, string? Title, string? OriginalTitle, string? Overview, double VoteAverage, double Popularity);
-    private sealed record TmdbReviewList(List<TmdbReview>? Results);
-    private sealed record TmdbReview(string Author, string Content);
+    private sealed record TmdbMovieDetails(int? Runtime, TmdbExternalIds? ExternalIds);
     private sealed record TmdbExternalIds(string? ImdbId);
 }

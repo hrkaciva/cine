@@ -16,7 +16,7 @@ The CineStar page contains useful information, but it can be difficult to scan q
 - Saves movies to a browser-local wishlist and shows their current screening times; saved films that leave the schedule stay listed (marked as not currently showing) until removed
 - Provides an `/upcoming` page for movies announced on CineStar's upcoming-films page, ordered by release date
 - Shows each upcoming movie's announced release date when available
-- Enriches schedule and upcoming movies with TMDB details: a score badge, short review quotes and IMDb/Letterboxd links on each card (cards keep CineStar's own description), plus a "More info" dialog with the fuller English description and complete review excerpts
+- Enriches schedule and upcoming movies with TMDB details: a score badge, the runtime and IMDb/Letterboxd links on each card (cards keep CineStar's own description), plus a "More info" dialog with the fuller English description
 - Keeps the selected date and schedule easy to scan on mobile
 - Caches scraped data for one hour to avoid unnecessary requests
 - Falls back to the last successful scrape when CineStar is temporarily unavailable
@@ -107,7 +107,7 @@ A background service warms the cache and refreshes both the schedule and upcomin
 
 ## TMDB Enrichment
 
-`TmdbMovieInfoService` matches each visible movie title against TMDB and attaches a score, the English overview, up to three review quotes, and IMDb/Letterboxd links (the Letterboxd link uses their IMDb-based alias route, so no scraping is involved). The movie card keeps CineStar's own description and shows up to two short quotes; the "More info" dialog shows the fuller TMDB description and the review excerpts at greater length.
+`TmdbMovieInfoService` matches each visible movie title against TMDB and attaches a score, the runtime, the English overview, and IMDb/Letterboxd links (the Letterboxd link uses their IMDb-based alias route, so no scraping is involved). The movie card keeps CineStar's own description and shows the runtime badge; the "More info" dialog shows the fuller TMDB description.
 
 - Lookups are cached per title for 24 hours; titles without a match are remembered for 6 hours so unknown localized titles are not re-searched on every request.
 - Only movies shown after filtering are enriched, in parallel, which keeps the request volume small.

@@ -4,18 +4,23 @@ public class MovieInfo
 {
     public double? Score { get; set; }
     public string Overview { get; set; } = string.Empty;
+    public int? RuntimeMinutes { get; set; }
     public string ImdbUrl { get; set; } = string.Empty;
     public string LetterboxdUrl { get; set; } = string.Empty;
-    public List<MovieReview> Reviews { get; set; } = [];
-}
 
-public class MovieReview
-{
-    public string Author { get; set; } = string.Empty;
+    /// <summary>Runtime formatted for display, for example "1h 58m"; empty when TMDB has no runtime.</summary>
+    public string RuntimeLabel
+    {
+        get
+        {
+            if (RuntimeMinutes is not > 0)
+                return string.Empty;
 
-    /// <summary>Short quote shown on the movie card.</summary>
-    public string Quote { get; set; } = string.Empty;
+            var minutes = RuntimeMinutes.Value;
+            if (minutes < 60)
+                return $"{minutes}m";
 
-    /// <summary>Fullest version of the review, shown in the More info dialog.</summary>
-    public string Content { get; set; } = string.Empty;
+            return minutes % 60 == 0 ? $"{minutes / 60}h" : $"{minutes / 60}h {minutes % 60:00}m";
+        }
+    }
 }
